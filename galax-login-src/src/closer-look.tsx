@@ -99,13 +99,13 @@ function SceneApi() {
       <div className="w-full max-w-md overflow-hidden rounded-2xl border bg-zinc-950 text-zinc-100 shadow-xl">
         <div className="flex items-center gap-1.5 border-b border-white/10 px-4 py-2.5">
           {['bg-red-400', 'bg-amber-400', 'bg-emerald-400'].map((c) => <span key={c} className={cn('size-2.5 rounded-full', c)} />)}
-          <span className="ml-2 text-xs text-zinc-400">script GPM cũ · chỉ đổi cổng</span>
+          <span className="ml-2 text-xs text-zinc-400">REST API · cổng 19995</span>
         </div>
         <pre className="overflow-x-auto p-4 text-[12.5px] leading-relaxed"><code>
-          <span className="text-zinc-500"># trước: 127.0.0.1:9495 (GPM)</span>{'\n'}
-          <span className="text-sky-300">GET</span> 127.0.0.1:<span className="text-amber-300">19995</span>/api/v1/profiles{'\n'}
-          <span className="text-sky-300">GET</span> …/api/v1/profiles/start/&lt;id&gt;{'\n'}
-          <span className="text-emerald-400">{'→'} "remote_debugging_port": 40213</span>{'\n\n'}
+          <span className="text-zinc-500"># mở profile, nhận địa chỉ CDP</span>{'\n'}
+          <span className="text-sky-300">GET</span> 127.0.0.1:<span className="text-amber-300">19995</span>/api/v3/profiles{'\n'}
+          <span className="text-sky-300">GET</span> …/api/v3/profiles/start/&lt;id&gt;{'\n'}
+          <span className="text-emerald-400">{'→'} "remote_debugging_address": "127.0.0.1:40213"</span>{'\n\n'}
           <span className="text-zinc-500"># nối Playwright / Puppeteer / Selenium</span>{'\n'}
           chromium.connectOverCDP(<span className="text-amber-200">"http://127.0.0.1:40213"</span>)
         </code></pre>
@@ -169,8 +169,8 @@ const FEATURES = [
   { icon: LayersIcon, title: 'Profile cô lập', text: 'Mỗi profile một trình duyệt riêng: cookie, bộ nhớ, extension tách biệt. Tạo 1–200 profile một lần, chia nhóm, ghim, thùng rác.', scene: SceneIsolated },
   { icon: FingerprintIcon, title: 'Vân tay riêng', text: 'Múi giờ, ngôn ngữ, vị trí, CPU, User-Agent và Client Hints đặt qua CDP trước khi trang chạy, tự khớp theo IP của proxy.', scene: SceneFingerprint },
   { icon: GlobeIcon, title: 'Proxy & proxy xoay', text: 'HTTP/SOCKS5/IPv6 có mật khẩu không hiện hộp đăng nhập. 19 nhà cung cấp proxy xoay ở Việt Nam, đổi IP ngay khi đang mở.', scene: SceneProxy },
-  { icon: PlugIcon, title: 'Tương thích API GPM', text: 'Cùng dạng dữ liệu với GPM Login 5.1.7: script cũ chạy được ngay, chỉ đổi cổng 9495 → 19995.', scene: SceneApi },
-  { icon: BotIcon, title: 'Trợ lý AI qua MCP', text: 'Máy chủ MCP 48 công cụ: nhờ trợ lý AI mở profile, chạy kịch bản, kiểm proxy bằng một câu.', scene: SceneMcp },
+  { icon: PlugIcon, title: 'REST API cho script', text: 'Mở, đóng, tạo, sửa profile qua REST; nhận địa chỉ CDP để nối Playwright, Puppeteer hay Selenium.', scene: SceneApi },
+  { icon: BotIcon, title: 'Trợ lý AI qua MCP', text: 'Máy chủ MCP 73 công cụ: nhờ trợ lý AI mở profile, chạy kịch bản, kiểm proxy bằng một câu.', scene: SceneMcp },
   { icon: WorkflowIcon, title: 'Kịch bản tự động', text: 'Các bước click, gõ, cuộn bằng sự kiện chuột/phím thật, chạy song song trên nhiều profile; hoặc chạy script Python/Node của bạn.', scene: SceneScript },
 ]
 

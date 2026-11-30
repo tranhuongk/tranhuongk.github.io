@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { animate, MotionConfig, motion, useMotionValueEvent, useReducedMotion, useScroll, useTransform } from 'motion/react'
-import { ArrowDownToLineIcon, CheckIcon, CopyIcon, FileSpreadsheetIcon, GlobeIcon, MonitorIcon, NetworkIcon, RefreshCwIcon, ShieldCheckIcon } from 'lucide-react'
+import { ArrowDownToLineIcon, CheckIcon, CopyIcon, FileSpreadsheetIcon, FolderIcon, GlobeIcon, MonitorIcon, NetworkIcon, PaletteIcon, RefreshCwIcon, ShieldCheckIcon } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { BlurFade } from '@/components/ui/blur-fade'
 import { BorderBeam } from '@/components/ui/border-beam'
@@ -102,8 +102,10 @@ function SubNav({ r }: { r: Release }) {
 const MORE = [
   { icon: NetworkIcon, title: 'Kho proxy & tag màu', text: 'Lưu proxy riêng khỏi profile, kiểm tra song song (IP, quốc gia, độ trễ), chia vòng cho nhiều profile.' },
   { icon: MonitorIcon, title: 'Đồng bộ & chia lưới', text: 'Thao tác một cửa sổ, các cửa sổ khác làm theo. Xếp lưới nhiều trình duyệt trong một lần bấm.' },
-  { icon: FileSpreadsheetIcon, title: 'Nhập từ Excel', text: 'Tạo profile từ .xlsx/.csv (dùng được file mẫu của GPM), kèm cookie và bookmark.' },
+  { icon: FileSpreadsheetIcon, title: 'Nhập từ Excel', text: 'Tạo profile từ .xlsx/.csv theo file mẫu có sẵn trong app, kèm cookie và bookmark.' },
   { icon: ShieldCheckIcon, title: 'Cập nhật có chữ ký', text: 'Mỗi bản cập nhật ký Ed25519 gắn với số phiên bản; app từ chối file không đúng chữ ký.' },
+  { icon: PaletteIcon, title: 'Liquid Glass hoặc Tối giản', text: 'Hai phong cách giao diện, sáng hoặc tối, đổi ngay trong Cài đặt. Ô tìm Ctrl K mở nhanh mọi profile, nhóm và lệnh.' },
+  { icon: FolderIcon, title: 'Nhóm có màu riêng', text: 'Đặt màu cho từng nhóm: thẻ profile, thanh bên và ô tìm đổi theo, nhìn là biết profile thuộc việc nào.' },
 ]
 
 /** "Còn nữa": a tile grid, each tile rising a little later than the one before it. */
@@ -143,14 +145,13 @@ function Api() {
       <div className="mx-auto grid max-w-6xl items-center gap-10 px-4 py-20 sm:px-6 lg:grid-cols-2">
         <BlurFade inView direction="right">
           <Badge variant="outline">Cho người viết script</Badge>
-          <h2 className="mt-4 text-2xl font-semibold tracking-tight sm:text-3xl">Script GPM cũ chạy được ngay</h2>
+          <h2 className="mt-4 text-2xl font-semibold tracking-tight sm:text-3xl">Điều khiển mọi thứ bằng API</h2>
           <p className="mt-3 text-muted-foreground">
-            Galax Login trả dữ liệu cùng dạng với GPM Login 5.1.7 trên <code className="rounded bg-muted px-1.5 py-0.5 text-sm">/api/v1</code>,
-            kèm <code className="rounded bg-muted px-1.5 py-0.5 text-sm">remote_debugging_port</code> để nối Puppeteer, Playwright hay Selenium.
-            Chỉ cần đổi cổng 9495 thành 19995.
+            Galax Login chạy sẵn REST API ở <code className="rounded bg-muted px-1.5 py-0.5 text-sm">127.0.0.1:19995</code>.
+            Mở một profile là nhận <code className="rounded bg-muted px-1.5 py-0.5 text-sm">remote_debugging_address</code> để nối Puppeteer, Playwright hay Selenium.
           </p>
           <ul className="mt-6 space-y-2 text-sm">
-            {['REST /api/v3 đầy đủ: profile, nhóm, proxy, kịch bản', 'Máy chủ MCP 48 công cụ cho trợ lý AI', 'Mọi công cụ MCP cũng gọi được qua REST'].map((t, i) => (
+            {['REST /api/v3 đầy đủ: profile, nhóm, proxy, kịch bản', 'Máy chủ MCP 73 công cụ cho trợ lý AI', 'Mọi công cụ MCP cũng gọi được qua REST'].map((t, i) => (
               <BlurFade key={t} inView delay={0.2 + i * 0.1} direction="right">
                 <li className="flex items-start gap-2"><CheckIcon className="mt-0.5 size-4 shrink-0 text-primary" /> {t}</li>
               </BlurFade>
@@ -160,12 +161,12 @@ function Api() {
         {/* rounded-xl like the Terminal: the BorderBeam inherits this radius, so it follows the corners. */}
         <BlurFade inView direction="left" className="relative min-w-0 rounded-xl">
           <Terminal className="relative max-w-none bg-background">
-            <AnimatedSpan className="text-muted-foreground"># Danh sách profile (như GPM, chỉ đổi cổng)</AnimatedSpan>
-            <TypingAnimation duration={18}>curl http://127.0.0.1:19995/api/v1/profiles</TypingAnimation>
+            <AnimatedSpan className="text-muted-foreground"># Danh sách profile</AnimatedSpan>
+            <TypingAnimation duration={18}>curl http://127.0.0.1:19995/api/v3/profiles</TypingAnimation>
             <AnimatedSpan className="text-emerald-500">✔ 200 OK · {'{'} "data": [ … ] {'}'}</AnimatedSpan>
             <AnimatedSpan className="mt-2 text-muted-foreground"># Mở một profile, nhận cổng CDP để nối Playwright</AnimatedSpan>
-            <TypingAnimation duration={18}>curl http://127.0.0.1:19995/api/v1/profiles/start/&lt;id&gt;</TypingAnimation>
-            <AnimatedSpan className="text-emerald-500">✔ "remote_debugging_port": 40213</AnimatedSpan>
+            <TypingAnimation duration={18}>curl http://127.0.0.1:19995/api/v3/profiles/start/&lt;id&gt;</TypingAnimation>
+            <AnimatedSpan className="text-emerald-500">✔ "remote_debugging_address": "127.0.0.1:40213"</AnimatedSpan>
             <AnimatedSpan className="mt-2 text-muted-foreground"># Đổi IP proxy xoay khi trình duyệt đang chạy</AnimatedSpan>
             <TypingAnimation duration={18}>curl http://127.0.0.1:19995/api/v3/profiles/change-ip/&lt;id&gt;</TypingAnimation>
             <AnimatedSpan className="text-sky-500">↻ IP mới đã áp, kết nối cũ đã cắt</AnimatedSpan>

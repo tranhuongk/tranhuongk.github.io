@@ -8,7 +8,7 @@ import { BRAND } from './shared'
 const STATS = [
   { value: 200, label: 'profile tạo trong một lần' },
   { value: 19, label: 'nhà cung cấp proxy xoay ở Việt Nam' },
-  { value: 48, label: 'công cụ MCP cho trợ lý AI' },
+  { value: 73, label: 'công cụ MCP cho trợ lý AI' },
 ]
 const TEXT = 'Mỗi profile là một trình duyệt riêng, với cookie, vân tay, proxy và múi giờ của riêng nó. Chạy hàng trăm tài khoản cùng lúc mà chúng không dính vào nhau.'
 
