@@ -8,6 +8,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { AnimatedSpan, Terminal, TypingAnimation } from '@/components/ui/terminal'
 import { cn } from '@/lib/utils'
 import { CloserLook } from './closer-look'
+import { Gallery } from './gallery'
 import { Hero } from './hero'
 import { megabytes, RELEASES_PAGE, useDownloads, useRelease, vnDate, type Download, type Release } from './release'
 import { DownloadButton, ICON } from './shared'
@@ -62,6 +63,7 @@ export default function App() {
         <SubNav r={r} />
         <Hero r={r} />
         <CloserLook />
+        <Gallery />
         <Statement />
         <More />
         <Api />
@@ -69,7 +71,7 @@ export default function App() {
         <footer className="border-t">
           <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-3 px-4 py-8 text-sm text-muted-foreground sm:flex-row sm:px-6">
             <div className="flex items-center gap-2"><img src={ICON} alt="" className="size-5 rounded" /> Galax Login</div>
-            <div>Windows 10 / 11 (64-bit) · macOS 11+</div>
+            <div>Windows 10 / 11 (64-bit) · macOS 14+</div>
           </div>
         </footer>
       </div>
@@ -90,6 +92,7 @@ function SubNav({ r }: { r: Release }) {
         <a href="#" className="flex items-center gap-2 text-[15px] font-semibold"><img src={ICON} alt="" className="size-6 rounded-md" /> Galax Login</a>
         <nav className="flex items-center gap-5 text-xs">
           <a href="#xem-ky" className="hidden text-muted-foreground hover:text-foreground sm:inline">Tính năng</a>
+          <a href="#anh" className="hidden text-muted-foreground hover:text-foreground sm:inline">Ảnh chụp</a>
           <a href="#api" className="hidden text-muted-foreground hover:text-foreground sm:inline">API</a>
           <a href="#cai-dat" className="hidden text-muted-foreground hover:text-foreground sm:inline">Cài đặt</a>
           <a href={main.url} className="rounded-full bg-primary px-3.5 py-1 font-medium text-primary-foreground hover:bg-primary/90">Tải về</a>
@@ -186,8 +189,8 @@ const STEPS = {
   ],
   mac: [
     { title: 'Tải bản macOS', text: 'Bấm "Tải cho macOS" để lấy file Galax-Login-macOS.dmg (chạy được cả Apple Silicon lẫn Intel).' },
-    { title: 'Kéo vào Applications', text: 'Mở file .dmg, kéo Galax Login vào Applications. Lần đầu mở: bấm chuột phải vào app → Open, vì bản này chưa ký bằng tài khoản Apple.' },
-    { title: 'Mở và tạo profile', text: 'Galax Login dùng Chrome, Brave hoặc Edge có sẵn trên máy. Bản macOS chưa tự cập nhật: khi có bản mới, tải lại ở trang này.' },
+    { title: 'Kéo vào Applications', text: 'Mở file .dmg, kéo Galax Login vào Applications. Lần đầu mở, macOS báo app chưa được xác minh: vào Cài đặt hệ thống › Quyền riêng tư & Bảo mật, kéo xuống và bấm "Vẫn mở", vì bản này chưa ký bằng tài khoản nhà phát triển Apple.' },
+    { title: 'Mở và tạo profile', text: 'Galax Login dùng Chrome, Brave hoặc Edge có sẵn trên máy. Từ bản 0.0.40, app macOS tự cập nhật ngay trong app; bản cũ hơn thì cài lại từ file .dmg một lần.' },
   ],
 }
 
@@ -269,7 +272,7 @@ function DownloadCard({ r, main, other }: { r: Release; main: Download; other: D
           <ArrowDownToLineIcon className="size-4" /> Bản {other.name}{other.size ? ` (${megabytes(other.size)})` : ''}
         </a>
         <p className="flex items-center gap-1.5 text-xs text-muted-foreground"><RefreshCwIcon className="size-3" />
-          {main.os === 'mac' ? 'Bản macOS chưa tự cập nhật, tải lại ở đây khi có bản mới.' : 'Đã cài rồi thì cập nhật ngay trong app.'}</p>
+          {main.os === 'mac' ? 'Từ bản 0.0.40, app macOS tự cập nhật ngay trong app.' : 'Đã cài rồi thì cập nhật ngay trong app.'}</p>
         <p className="flex items-center gap-1.5 text-xs text-muted-foreground"><GlobeIcon className="size-3" /> Tải từ GitHub ·{' '}
           <a href={RELEASES_PAGE} target="_blank" rel="noreferrer" className="underline underline-offset-2 hover:text-foreground">các bản trước</a></p>
       </CardContent>

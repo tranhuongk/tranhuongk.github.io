@@ -80,7 +80,7 @@ export interface Download {
 
 export function downloadFor(r: Release, os: Os): Download {
   return os === 'mac'
-    ? { os, name: 'macOS', url: r.mac_url || MAC_LATEST_URL, size: r.mac_size, sha256: r.mac_sha256, system: 'macOS 11+ · Apple Silicon & Intel', file: 'Galax-Login-macOS.dmg' }
+    ? { os, name: 'macOS', url: r.mac_url || MAC_LATEST_URL, size: r.mac_size, sha256: r.mac_sha256, system: 'macOS 14+ · Apple Silicon & Intel', file: 'Galax-Login-macOS.dmg' }
     : { os, name: 'Windows', url: r.latest_url, size: r.size, sha256: r.sha256, system: 'Windows 10 / 11 · 64-bit', file: 'Galax-Login-Setup.exe' }
 }
 

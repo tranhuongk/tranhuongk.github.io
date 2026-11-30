@@ -1,15 +1,7 @@
-// Real screenshots of Galax Login (v0.0.38 layout, Liquid Glass, sample profiles with documentation IP ranges),
-// light and dark to follow the page theme. 1360×860 window at 2x, saved at 2200px wide.
+// The hero window: the first screenshot of the gallery, in the style of the visitor's system, light or dark with the page.
 import { cn } from '@/lib/utils'
-import { useDark } from './shared'
-
-const BASE = import.meta.env.BASE_URL
+import { Shot, SHOTS } from './shots'
 
 export function AppShot({ className }: { className?: string }) {
-  const dark = useDark()
-  return (
-    <img src={`${BASE}${dark ? 'app-dark' : 'app-light'}.webp`} width={2200} height={1391} decoding="async"
-      alt="Galax Login: lưới thẻ profile theo màu nhóm, với proxy, tag và nút mở trình duyệt"
-      className={cn('block h-auto w-full select-none', className)} draggable={false} />
-  )
+  return <Shot info={SHOTS[0]!} priority className={cn(className)} />
 }

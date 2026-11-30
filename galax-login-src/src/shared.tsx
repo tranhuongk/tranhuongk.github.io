@@ -1,5 +1,5 @@
 // Pieces every section uses.
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useSyncExternalStore, type ReactNode, useState } from 'react'
 import { ArrowDownToLineIcon } from 'lucide-react'
 import { ShimmerButton } from '@/components/ui/shimmer-button'
 import { cn } from '@/lib/utils'
@@ -40,4 +40,47 @@ export function DownloadButton({ href, children, className }: { href: string; ch
       <ArrowDownToLineIcon className="size-5" /> {children}
     </ShimmerButton>
   )
+}
+
+/**
+ * Which set of screenshots to show: the SwiftUI app (Liquid Glass) for visitors on macOS, iPhone, iPad and iPod,
+ * the minimal style of the Windows app for everyone else (Windows, Linux, Android, ChromeOS, unknown).
+ * A visitor can switch by hand; the choice is remembered (localStorage may be blocked, so it is optional).
+ */
+export type ShotStyle = 'mac' | 'win'
+const STYLE_KEY = 'galax-shot-style'
+
+export function detectShotStyle(): ShotStyle {
+  if (typeof navigator === 'undefined') return 'win'
+  const uaData = (navigator as Navigator & { userAgentData?: { platform?: string } }).userAgentData
+  const platform = uaData?.platform || navigator.platform || ''
+  const ua = navigator.userAgent || ''
+  if (/iPhone|iPad|iPod/.test(ua) || /^(iPhone|iPad|iPod)/.test(platform)) return 'mac'
+  // iPadOS 13+ reports itself as a Mac, which lands on the same set anyway.
+  if (/mac/i.test(platform) || /Macintosh|Mac OS X/.test(ua)) return 'mac'
+  return 'win'
+}
+
+let styleChoice: ShotStyle | null = null
+const styleListeners = new Set<() => void>()
+function readStyle(): ShotStyle {
+  if (styleChoice) return styleChoice
+  let saved: string | null = null
+  try { saved = localStorage.getItem(STYLE_KEY) } catch { /* private window */ }
+  styleChoice = saved === 'mac' || saved === 'win' ? saved : detectShotStyle()
+  return styleChoice
+}
+
+export function usePlatformStyle(): [ShotStyle, (s: ShotStyle) => void] {
+  const style = useSyncExternalStore(
+    (cb) => { styleListeners.add(cb); return () => styleListeners.delete(cb) },
+    readStyle,
+    () => 'win' as ShotStyle,
+  )
+  const set = (s: ShotStyle) => {
+    styleChoice = s
+    try { localStorage.setItem(STYLE_KEY, s) } catch { /* ignore */ }
+    styleListeners.forEach((l) => l())
+  }
+  return [style, set]
 }
