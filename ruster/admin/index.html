@@ -25,18 +25,17 @@
 
   <main>
     <section class="card login" id="login" hidden>
-      <h2>Kết nối tới server</h2>
-      <p class="muted">Nhập địa chỉ API và token của dịch vụ <code>ruster-admin</code> trên server. Token không được lưu trong mã nguồn của trang này.</p>
-      <form id="loginForm" autocomplete="off">
-        <label>Địa chỉ API
-          <input type="url" id="apiInput" placeholder="https://domain-server-cua-ban/ruster-api" required spellcheck="false">
+      <div class="login-icon" aria-hidden="true">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>
+      </div>
+      <h2>Quản lý Ruster</h2>
+      <p class="muted">Session RustDesk trên VPS</p>
+      <form id="loginForm">
+        <label for="passInput">Mật khẩu quản trị
+          <input type="password" id="passInput" name="password" autocomplete="current-password" required autofocus>
         </label>
-        <label>Token
-          <input type="password" id="tokenInput" placeholder="Token" required spellcheck="false" autocomplete="off">
-        </label>
-        <label class="check"><input type="checkbox" id="rememberInput"> Ghi nhớ trên trình duyệt này</label>
         <p class="error" id="loginError" role="alert" hidden></p>
-        <button type="submit" class="btn primary" id="loginBtn">Kết nối</button>
+        <button type="submit" class="btn primary" id="loginBtn">Đăng nhập</button>
       </form>
       <p class="muted small">Chỉ xem thử giao diện? Mở <a href="?demo=1">chế độ demo</a> (dữ liệu mẫu, không gọi server).</p>
     </section>

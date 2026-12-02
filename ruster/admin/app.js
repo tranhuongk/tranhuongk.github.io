@@ -1,6 +1,7 @@
 /* Ruster Admin: quản lý session RustDesk (OSS) qua API ruster-admin trên server cá nhân.
  * - Mọi dữ liệu từ server chỉ được chèn bằng textContent (không innerHTML) để chống XSS.
- * - Token chỉ nằm trong bộ nhớ / sessionStorage (hoặc localStorage nếu bấm "Ghi nhớ"), không có trong mã nguồn.
+ * - Đăng nhập chỉ bằng mật khẩu (như trang quản lý proxy): POST /login -> token phiên, lưu localStorage;
+ *   401 thì xoá token và quay về màn đăng nhập. Trang không chứa bí mật nào.
  * - ?demo=1: chạy với dữ liệu mẫu, không gọi mạng. */
 (() => {
   'use strict';
@@ -8,18 +9,23 @@
   const $ = (id) => document.getElementById(id);
   const DEMO = new URLSearchParams(location.search).has('demo');
   const REFRESH_MS = 5000;
+  const TOKEN_KEY = 'ruster.admin.token';
+  // API trên VPS (Caddy trỏ /ruster-api -> ruster-admin). ?api=http://127.0.0.1:PORT chỉ nhận loopback để thử local;
+  // không nhận địa chỉ ngoài, tránh link lạ lừa người dùng gõ mật khẩu vào server khác.
+  const API = (() => {
+    const o = new URLSearchParams(location.search).get('api');
+    try { const u = new URL(o); if (u.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(u.hostname)) return u.origin; } catch { /* dùng mặc định */ }
+    return 'https://103-75-184-121.sslip.io/ruster-api';
+  })();
 
-  // ---------- lưu trữ (có thể bị chặn -> luôn bọc try/catch)
+  // ---------- lưu token (storage có thể bị chặn -> chỉ sống trong tab này)
   const store = {
-    get(k) { try { return localStorage.getItem(k) ?? sessionStorage.getItem(k); } catch { return null; } },
-    set(k, v, persist) {
-      try { (persist ? localStorage : sessionStorage).setItem(k, v); (persist ? sessionStorage : localStorage).removeItem(k); } catch { /* bỏ qua */ }
-    },
-    del(k) { try { localStorage.removeItem(k); sessionStorage.removeItem(k); } catch { /* bỏ qua */ } },
+    get() { try { return localStorage.getItem(TOKEN_KEY) || ''; } catch { return ''; } },
+    set(v) { try { v ? localStorage.setItem(TOKEN_KEY, v) : localStorage.removeItem(TOKEN_KEY); } catch { /* bỏ qua */ } },
   };
 
   const S = {
-    api: '', token: '', tab: 'sessions', timer: null, skew: 0, busy: false,
+    token: store.get(), tab: 'sessions', timer: null, skew: 0, busy: false,
     sessions: { active: [], recent: [] }, devices: [], blocked: [], status: null, deviceError: '',
   };
 
@@ -116,16 +122,17 @@
     if (DEMO) return mock(method, path, body);
     let res;
     try {
-      res = await fetch(S.api + path, {
+      res = await fetch(API + path, {
         method, cache: 'no-store', signal: AbortSignal.timeout(10000),
-        headers: { Authorization: 'Bearer ' + S.token, ...(body ? { 'Content-Type': 'application/json' } : {}) },
+        headers: { ...(S.token ? { Authorization: 'Bearer ' + S.token } : {}), ...(body ? { 'Content-Type': 'application/json' } : {}) },
         body: body ? JSON.stringify(body) : undefined,
       });
     } catch (e) {
-      throw new ApiError('Không kết nối được tới API. Kiểm tra địa chỉ, Caddy đã trỏ /ruster-api chưa, và RUSTER_ORIGIN có chứa ' + location.origin + '.', 0);
+      throw new ApiError('Không gọi được VPS. Kiểm tra Caddy đã trỏ /ruster-api chưa, và RUSTER_ORIGIN có chứa ' + location.origin + '.', 0);
     }
     let data = {};
     try { data = await res.json(); } catch { /* không phải JSON */ }
+    if (res.status === 401 && path !== '/login') { logout('Phiên đăng nhập đã hết.'); throw new ApiError('Phiên đăng nhập đã hết.', 401); }
     if (!res.ok) throw new ApiError(data.error || `Lỗi HTTP ${res.status}`, res.status);
     return data;
   }
@@ -238,16 +245,19 @@
     } catch (e) {
       setDot(false);
       S.sig = '';
-      if (e.status === 401 || e.status === 429) { logout(e.message); return; }
+      if (e.status === 401) return; // api() đã đưa về màn đăng nhập
       if (manual) toast(e.message, true);
       const b = $('banner');
       b.hidden = false; b.className = 'banner bad'; b.textContent = e.message;
     } finally { S.busy = false; }
   }
 
+  const signedIn = () => DEMO || !!S.token;
+
   function startAuto() {
     clearInterval(S.timer);
-    if ($('autoRefresh').checked) S.timer = setInterval(() => { if (!document.hidden) refresh(false); }, REFRESH_MS);
+    // Chưa đăng nhập (vd phiên vừa hết hạn) thì không làm mới: tránh gọi API không token và xoá chữ người dùng đang gõ ở ô mật khẩu.
+    if (signedIn() && $('autoRefresh').checked) S.timer = setInterval(() => { if (!document.hidden && signedIn()) refresh(false); }, REFRESH_MS);
   }
 
   // ---------- hành động
@@ -287,41 +297,40 @@
   }
 
   function logout(msg) {
+    if (DEMO) { location.href = location.pathname; return; }
     clearInterval(S.timer);
-    store.del('ruster.token');
+    if (S.token && !DEMO) fetch(API + '/logout', { method: 'POST', headers: { Authorization: 'Bearer ' + S.token } }).catch(() => {});
     S.token = '';
+    store.set('');
     setDot(false);
     show(false);
-    if (msg) { const e = $('loginError'); e.textContent = msg; e.hidden = false; }
-    $('tokenInput').value = '';
-  }
-
-  function normalizeApi(raw) {
-    let u;
-    try { u = new URL(raw.trim()); } catch { return null; }
-    const local = ['localhost', '127.0.0.1', '[::1]'].includes(u.hostname);
-    if (u.protocol !== 'https:' && !(local && u.protocol === 'http:')) return null; // trang https không gọi được http (mixed content)
-    return u.origin + u.pathname.replace(/\/+$/, '');
-  }
-
-  async function login(api0, token, remember) {
     const e = $('loginError');
+    e.textContent = msg || '';
+    e.hidden = !msg;
+    $('passInput').value = '';
+    $('passInput').focus();
+  }
+
+  async function login(password) {
+    const e = $('loginError'), btn = $('loginBtn');
     e.hidden = true;
-    const url = normalizeApi(api0);
-    if (!url) { e.textContent = 'Địa chỉ API phải bắt đầu bằng https:// (http chỉ cho localhost).'; e.hidden = false; return; }
-    S.api = url; S.token = token;
-    $('loginBtn').disabled = true;
+    btn.disabled = true;
+    btn.textContent = 'Đang đăng nhập…';
     try {
-      await api('GET', '/status');
+      const d = await api('POST', '/login', { password });
+      S.token = d.token;
+      store.set(d.token);
+      $('passInput').value = '';
+      show(true);
+      await refresh(true);
+      startAuto();
     } catch (err) {
-      e.textContent = err.message; e.hidden = false; $('loginBtn').disabled = false; return;
+      e.textContent = err.message;
+      e.hidden = false;
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'Đăng nhập';
     }
-    $('loginBtn').disabled = false;
-    store.set('ruster.api', url, true);
-    store.set('ruster.token', token, remember);
-    show(true);
-    await refresh(true);
-    startAuto();
   }
 
   function selectTab(name) {
@@ -336,7 +345,7 @@
     $('logoutBtn').addEventListener('click', () => logout());
     $('autoRefresh').addEventListener('change', startAuto);
     $('deviceSearch').addEventListener('input', renderDevices);
-    $('loginForm').addEventListener('submit', (ev) => { ev.preventDefault(); login($('apiInput').value, $('tokenInput').value.trim(), $('rememberInput').checked); });
+    $('loginForm').addEventListener('submit', (ev) => { ev.preventDefault(); login($('passInput').value); });
     $('blockForm').addEventListener('submit', (ev) => {
       ev.preventDefault();
       const ip = $('blockIp').value.trim();
@@ -352,10 +361,7 @@
       refresh(true).then(startAuto);
       return;
     }
-    const savedApi = store.get('ruster.api'), savedTok = store.get('ruster.token');
-    if (savedApi) $('apiInput').value = savedApi;
-    show(false);
-    if (savedApi && savedTok) { $('rememberInput').checked = true; login(savedApi, savedTok, true); }
+    if (S.token) { show(true); refresh(true).then(startAuto); } else { show(false); $('passInput').focus(); }
   }
 
   init();

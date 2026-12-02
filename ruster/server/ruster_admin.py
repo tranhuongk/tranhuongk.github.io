@@ -13,10 +13,13 @@ Chỉ dùng thư viện chuẩn Python 3.8+. Cấu hình bằng biến môi trư
 """
 from __future__ import annotations
 
+import base64
+import hashlib
 import hmac
 import ipaddress
 import json
 import os
+import secrets
 import socket
 import sqlite3
 import subprocess
@@ -36,7 +39,7 @@ def _env(name: str, default: str) -> str:
 CFG = {
     "listen": _env("RUSTER_LISTEN", "127.0.0.1"),
     "port": int(_env("RUSTER_PORT", "21120")),
-    "token_file": _env("RUSTER_TOKEN_FILE", "/etc/ruster-admin/token"),
+    "password_file": _env("RUSTER_PASSWORD_FILE", "/etc/ruster-admin/password.hash"),
     "state_dir": _env("RUSTER_STATE_DIR", "/var/lib/ruster-admin"),
     "origins": [o.strip().rstrip("/") for o in _env("RUSTER_ORIGIN", "https://tranhuongk.github.io").split(",") if o.strip()],
     "relay_ports": sorted({int(p) for p in _env("RUSTER_RELAY_PORTS", "21117,21119").split(",") if p.strip()}),
@@ -368,10 +371,102 @@ def get_blocked() -> dict:
 
 _fails: dict[str, tuple[int, float]] = {}
 
+# Đăng nhập chỉ bằng mật khẩu (giống trang quản lý proxy): POST /login {password} -> token phiên.
+# Mật khẩu lưu dạng băm PBKDF2 trong password_file; phiên lưu băm sha256 của token, hết hạn trượt theo lần dùng.
+PBKDF2_ITER = 600_000
+MIN_PASSWORD = 10
+SESSION_TTL = 7 * 86400
+MAX_SESSIONS = 20
+_sessions: dict[str, float] = {}  # sha256(token) -> hết hạn (epoch)
+_sessions_saved = 0.0
 
-def read_token() -> str:
-    with open(CFG["token_file"], encoding="utf-8") as f:
-        return f.read().strip()
+
+def _b64(b: bytes) -> str:
+    return base64.b64encode(b).decode()
+
+
+def hash_password(pw: str) -> str:
+    salt = os.urandom(16)
+    h = hashlib.pbkdf2_hmac("sha256", pw.encode(), salt, PBKDF2_ITER)
+    return f"pbkdf2_sha256${PBKDF2_ITER}${_b64(salt)}${_b64(h)}"
+
+
+def verify_password(pw: str) -> bool:
+    try:
+        with open(CFG["password_file"], encoding="utf-8") as f:
+            alg, it, salt, want = f.read().strip().split("$")
+        if alg != "pbkdf2_sha256":
+            return False
+        got = hashlib.pbkdf2_hmac("sha256", pw.encode(), base64.b64decode(salt), int(it))
+        return hmac.compare_digest(got, base64.b64decode(want))
+    except (OSError, ValueError):
+        return False
+
+
+def _sessions_path() -> str:
+    return os.path.join(CFG["state_dir"], "sessions.json")
+
+
+def load_sessions() -> None:
+    try:
+        with open(_sessions_path(), encoding="utf-8") as f:
+            data = json.load(f)
+        now = time.time()
+        _sessions.update({k: v for k, v in data.items() if isinstance(v, (int, float)) and v > now})
+    except FileNotFoundError:
+        pass
+    except (OSError, ValueError, AttributeError) as e:
+        log("không đọc được sessions.json:", e)
+
+
+def save_sessions() -> None:  # gọi khi đang giữ _lock
+    global _sessions_saved
+    try:
+        os.makedirs(CFG["state_dir"], exist_ok=True)
+        tmp = _sessions_path() + ".tmp"
+        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            json.dump(_sessions, f)
+        os.replace(tmp, _sessions_path())
+        _sessions_saved = time.time()
+    except OSError as e:
+        log("không lưu được sessions.json:", e)
+
+
+def _skey(token: str) -> str:
+    return hashlib.sha256(token.encode()).hexdigest()
+
+
+def new_session() -> str:
+    token = secrets.token_urlsafe(32)
+    now = time.time()
+    with _lock:
+        for k in [k for k, v in _sessions.items() if v <= now]:
+            del _sessions[k]
+        while len(_sessions) >= MAX_SESSIONS:
+            del _sessions[min(_sessions, key=_sessions.get)]
+        _sessions[_skey(token)] = now + SESSION_TTL
+        save_sessions()
+    return token
+
+
+def check_session(token: str) -> bool:
+    now = time.time()
+    with _lock:
+        exp = _sessions.get(_skey(token))
+        if exp is None or exp <= now:
+            _sessions.pop(_skey(token), None)
+            return False
+        _sessions[_skey(token)] = now + SESSION_TTL  # trượt
+        if now - _sessions_saved > 300:
+            save_sessions()
+    return True
+
+
+def drop_session(token: str) -> None:
+    with _lock:
+        if _sessions.pop(_skey(token), None) is not None:
+            save_sessions()
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -379,13 +474,22 @@ class Handler(BaseHTTPRequestHandler):
     sys_version = ""
     protocol_version = "HTTP/1.1"
 
-    def log_message(self, fmt, *args):  # chỉ ghi method + path, không bao giờ ghi header
-        log(self.client_ip(), fmt % args)
+    # Log chỉ ghi IP + method + path + mã, KHÔNG BAO GIỜ ghi dòng request thô, header hay body
+    # (request lỗi có thể chứa mật khẩu). Ghi đè cả 3 hàm log của http.server.
+    def log_message(self, fmt, *args):
+        pass
+
+    def log_request(self, code="-", size="-"):
+        log(self.client_ip(), getattr(self, "command", None) or "?", (getattr(self, "path", "") or "?").split("?")[0], code)
+
+    def log_error(self, fmt, *args):
+        log(self.client_ip(), "lỗi giao thức HTTP")
 
     def client_ip(self) -> str:
         peer = self.client_address[0]
-        if peer in ("127.0.0.1", "::1"):
-            xff = self.headers.get("X-Forwarded-For", "")
+        hdrs = getattr(self, "headers", None)
+        if hdrs is not None and peer in ("127.0.0.1", "::1"):
+            xff = hdrs.get("X-Forwarded-For", "")
             if xff:
                 return _norm_ip(xff.split(",")[0].strip())
         return _norm_ip(peer)
@@ -419,38 +523,57 @@ class Handler(BaseHTTPRequestHandler):
             path = path[len("/ruster-api"):]
         return path.rstrip("/") or "/"
 
+    def _bearer(self) -> str:
+        auth = self.headers.get("Authorization", "")
+        return auth[7:].strip() if auth.lower().startswith("bearer ") else ""
+
     def _authed(self) -> bool:
+        given = self._bearer()
+        if given and check_session(given):
+            return True
+        self._send(401, {"error": "Phiên đăng nhập đã hết."})
+        return False
+
+    def _login(self) -> None:
         ip = self.client_ip()
         count, until = _fails.get(ip, (0, 0.0))
         if until > time.time():
-            self._send(429, {"error": "Thử sai quá nhiều lần, đợi vài phút rồi thử lại."})
-            return False
-        try:
-            token = read_token()
-        except OSError:
-            self._send(500, {"error": "server chưa có token"})
-            return False
-        auth = self.headers.get("Authorization", "")
-        given = auth[7:].strip() if auth.lower().startswith("bearer ") else ""
-        if given and hmac.compare_digest(given.encode(), token.encode()):
+            return self._send(429, {"error": "Thử sai quá nhiều lần, đợi vài phút rồi thử lại."})
+        body = self._json_body()
+        if body is None:
+            return
+        pw = body.get("password")
+        if not isinstance(pw, str) or not pw or len(pw) > 200:
+            return self._send(400, {"error": "Thiếu mật khẩu."})
+        if verify_password(pw):
             _fails.pop(ip, None)
-            return True
+            log("đăng nhập từ", ip)
+            return self._send(200, {"token": new_session(), "expires_in": SESSION_TTL})
         count += 1
         _fails[ip] = (count, time.time() + FAIL_LOCK_SECONDS if count >= FAIL_LIMIT else 0.0)
-        log("sai token từ", ip, f"({count})")
-        self._send(401, {"error": "Token không đúng."})
-        return False
+        log("sai mật khẩu từ", ip, f"({count})")
+        time.sleep(1.0)  # chậm mỗi lần thử sai, kể cả khi kẻ tấn công đổi IP
+        self._send(403, {"error": "Sai mật khẩu."})
 
-    def _json_body(self) -> dict | None:
+    def _read_body(self) -> None:
+        """Đọc hết body (<= MAX_BODY) trước khi trả lời. Body quá lớn/sai thì đóng kết nối thay vì để phần dư bị hiểu là request kế tiếp."""
+        self._raw = b""
         try:
             n = int(self.headers.get("Content-Length", "0"))
         except ValueError:
             n = -1
         if n < 0 or n > MAX_BODY:
+            self._raw = None
+            self.close_connection = True
+        elif n:
+            self._raw = self.rfile.read(n)
+
+    def _json_body(self) -> dict | None:
+        if self._raw is None:
             self._send(413, {"error": "body không hợp lệ"})
             return None
         try:
-            obj = json.loads(self.rfile.read(n) or b"{}")
+            obj = json.loads(self._raw or b"{}")
         except ValueError:
             self._send(400, {"error": "JSON không hợp lệ"})
             return None
@@ -460,9 +583,11 @@ class Handler(BaseHTTPRequestHandler):
         return obj
 
     def do_OPTIONS(self):
+        self._read_body()
         self._send(204 if self._cors().get("Access-Control-Allow-Origin") else 403, {})
 
     def do_GET(self):
+        self._read_body()
         route = self._route()
         if route == "/health":
             return self._send(200, {"ok": True})
@@ -480,11 +605,19 @@ class Handler(BaseHTTPRequestHandler):
         self._send(200, {"ok": devices is not None, "error": err, "devices": devices or []})
 
     def do_POST(self):
+        self._read_body()
         route = self._route()
+        if route == "/login":
+            return self._login()
+        if route == "/logout":
+            tok = self._bearer()
+            if tok:
+                drop_session(tok)
+            return self._send(200, {"ok": True})
         if route not in ("/kick", "/block", "/unblock"):
             return self._send(404, {"error": "không có đường dẫn này"})
         origin = (self.headers.get("Origin") or "").rstrip("/")
-        if origin not in CFG["origins"]:  # chặn gọi chéo trang lạ, kể cả khi lộ token trong trình duyệt khác
+        if origin not in CFG["origins"]:  # chặn gọi chéo từ trang lạ, kể cả khi lộ phiên đăng nhập
             return self._send(403, {"error": "origin không được phép"})
         if not self._authed():
             return
@@ -522,12 +655,20 @@ def poll_loop() -> None:
 
 
 def main() -> None:
+    if "--hash-password" in sys.argv:  # install.sh dùng: đọc mật khẩu từ stdin, in dòng băm
+        pw = sys.stdin.readline().rstrip("\r\n")
+        if len(pw) < MIN_PASSWORD:
+            sys.exit(f"Mật khẩu cần ít nhất {MIN_PASSWORD} ký tự.")
+        print(hash_password(pw))
+        return
     try:
-        if len(read_token()) < 20:
-            sys.exit(f"Token trong {CFG['token_file']} quá ngắn (cần >= 20 ký tự).")
-    except OSError as e:
-        sys.exit(f"Không đọc được token {CFG['token_file']}: {e}")
+        with open(CFG["password_file"], encoding="utf-8") as f:
+            if not f.read().startswith("pbkdf2_sha256$"):
+                raise ValueError("sai định dạng")
+    except (OSError, ValueError) as e:
+        sys.exit(f"Chưa có mật khẩu hợp lệ ở {CFG['password_file']} ({e}). Chạy: sudo ./install.sh --set-password")
     load_blocked()
+    load_sessions()
     if "--diag" in sys.argv:
         conns, err = scan_connections()
         print("ss:", err or f"{len(conns)} kết nối relay")

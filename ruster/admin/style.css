@@ -68,8 +68,9 @@ h3 { margin: 0 0 8px; font-size: 16px; }
 .small { font-size: 13px; }
 .right { text-align: right; }
 
-.login { max-width: 460px; margin: 8vh auto 0; }
-.login form { display: grid; gap: 12px; margin: 14px 0; }
+.login { max-width: 380px; margin: 10vh auto 0; text-align: center; }
+.login form { display: grid; gap: 12px; margin: 16px 0; text-align: left; }
+.login-icon { width: 44px; height: 44px; margin: 0 auto 10px; border-radius: 12px; display: grid; place-items: center; background: var(--primary); color: var(--primary-text); }
 label { display: grid; gap: 4px; font-size: 13px; color: var(--muted); }
 label.check { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); }
 input[type="url"], input[type="password"], input[type="text"], input[type="search"] {

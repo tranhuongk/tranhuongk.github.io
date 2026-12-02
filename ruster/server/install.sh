@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Cài ruster-admin lên server RustDesk (Linux + systemd). Chạy bằng root, trong thư mục chứa ruster_admin.py:
 #   sudo ./install.sh                 # cài / cập nhật
-#   sudo ./install.sh --rotate-token  # đổi token
+#   sudo ./install.sh --set-password  # đổi mật khẩu đăng nhập (mọi phiên cũ hết hiệu lực)
 #   sudo ./install.sh --uninstall     # gỡ
 # Script KHÔNG sửa Caddy, KHÔNG đổi quyền file của RustDesk; chỉ in hướng dẫn cho 2 việc đó.
 set -euo pipefail
@@ -19,7 +19,7 @@ if [ "${1:-}" = "--uninstall" ]; then
   systemctl disable --now $NAME 2>/dev/null || true
   rm -f "$UNIT"; systemctl daemon-reload
   rm -rf "$APP_DIR"
-  echo "Đã gỡ dịch vụ. Giữ lại $CONF_DIR và $STATE_DIR (token + danh sách chặn); xoá tay nếu không cần."
+  echo "Đã gỡ dịch vụ. Giữ lại $CONF_DIR và $STATE_DIR (mật khẩu băm + danh sách chặn); xoá tay nếu không cần."
   exit 0
 fi
 
@@ -35,12 +35,26 @@ install -d -o root -g $NAME -m 750 "$CONF_DIR"
 install -d -o $NAME -g $NAME -m 750 "$STATE_DIR"
 install -o root -g root -m 755 "$SRC_DIR/ruster_admin.py" "$APP_DIR/ruster_admin.py"
 
-NEW_TOKEN=0
-if [ ! -s "$CONF_DIR/token" ] || [ "${1:-}" = "--rotate-token" ]; then
-  python3 -c 'import secrets; print(secrets.token_urlsafe(32))' > "$CONF_DIR/token"
-  NEW_TOKEN=1
+# Mật khẩu đăng nhập trang admin: lưu dạng băm, không bao giờ lưu bản rõ.
+PW_FILE="$CONF_DIR/password.hash"
+NEW_PW=""
+if [ ! -s "$PW_FILE" ] || [ "${1:-}" = "--set-password" ]; then
+  if [ -t 0 ]; then
+    while :; do
+      read -rsp "Đặt mật khẩu đăng nhập trang admin (>= 10 ký tự): " P1; echo
+      read -rsp "Nhập lại: " P2; echo
+      [ "$P1" = "$P2" ] || { echo "Hai lần nhập không khớp." >&2; continue; }
+      [ "${#P1}" -ge 10 ] || { echo "Cần ít nhất 10 ký tự." >&2; continue; }
+      break
+    done
+  else  # không có terminal (vd ssh không -t): tự sinh mật khẩu và in 1 lần ở cuối
+    P1=$(python3 -c 'import secrets; print(secrets.token_urlsafe(16))'); NEW_PW=$P1
+  fi
+  printf '%s\n' "$P1" | python3 "$APP_DIR/ruster_admin.py" --hash-password > "$PW_FILE.tmp"
+  mv "$PW_FILE.tmp" "$PW_FILE"
+  rm -f "$STATE_DIR/sessions.json"   # đổi mật khẩu thì mọi phiên cũ hết hiệu lực
 fi
-chown root:$NAME "$CONF_DIR/token"; chmod 640 "$CONF_DIR/token"
+chown root:$NAME "$PW_FILE"; chmod 640 "$PW_FILE"
 
 # Biến môi trường: chỉ tạo lần đầu, không ghi đè cấu hình bạn đã sửa.
 if [ ! -f "$CONF_DIR/env" ]; then
@@ -89,7 +103,7 @@ systemctl is-active --quiet $NAME || { echo "Dịch vụ không chạy. Xem: jou
 
 echo
 echo "== Chẩn đoán 3 nguồn dữ liệu =="
-runuser -u $NAME -- env $(grep -v '^#' "$CONF_DIR/env" | xargs) RUSTER_TOKEN_FILE="$CONF_DIR/token" RUSTER_STATE_DIR="$STATE_DIR" \
+runuser -u $NAME -- env $(grep -v '^#' "$CONF_DIR/env" | xargs) RUSTER_PASSWORD_FILE="$PW_FILE" RUSTER_STATE_DIR="$STATE_DIR" \
   python3 "$APP_DIR/ruster_admin.py" --diag || true
 
 DB_HINT=$(ls /var/lib/rustdesk-server/db_v2.sqlite3 /opt/rustdesk/db_v2.sqlite3 /opt/rustdesk-server/db_v2.sqlite3 /root/db_v2.sqlite3 /data/db_v2.sqlite3 2>/dev/null | head -1 || true)
@@ -112,8 +126,11 @@ cat <<EOF
 
 Kiểm tra: curl -s https://<domain-server>/ruster-api/health   -> {"ok": true}
 EOF
-if [ $NEW_TOKEN = 1 ]; then
+if [ -n "$NEW_PW" ]; then
   echo
-  echo "TOKEN (dán vào trang /ruster/admin, chỉ hiện lúc này; xem lại: sudo cat $CONF_DIR/token):"
-  cat "$CONF_DIR/token"
+  echo "MẬT KHẨU đăng nhập trang admin (tự sinh, chỉ hiện lúc này; đổi bằng: sudo ./install.sh --set-password):"
+  echo "$NEW_PW"
+else
+  echo
+  echo "Mật khẩu đã đặt. Quên thì đổi: sudo ./install.sh --set-password"
 fi
