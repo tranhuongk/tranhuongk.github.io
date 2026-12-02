@@ -44,7 +44,7 @@ function SceneFingerprint() {
       <div className="w-full max-w-md rounded-2xl border bg-background p-5 shadow-sm">
         <div className="mb-4 flex items-center gap-3">
           <div className="grid size-10 place-items-center rounded-xl bg-primary/10 text-primary"><FingerprintIcon className="size-5" /></div>
-          <div><div className="font-semibold">Vân tay của profile</div><div className="text-xs text-muted-foreground">Đặt qua CDP trước khi trang chạy</div></div>
+          <div><div className="font-semibold">Định danh của profile</div><div className="text-xs text-muted-foreground">Đặt qua CDP trước khi trang chạy</div></div>
         </div>
         <div className="divide-y text-sm">
           {rows.map(([k, v], i) => (
@@ -167,7 +167,7 @@ function SceneScript() {
 
 const FEATURES = [
   { icon: LayersIcon, title: 'Profile cô lập', text: 'Mỗi profile một trình duyệt riêng: cookie, bộ nhớ, extension tách biệt. Tạo 1–200 profile một lần, chia nhóm, ghim, thùng rác.', scene: SceneIsolated },
-  { icon: FingerprintIcon, title: 'Vân tay riêng', text: 'Múi giờ, ngôn ngữ, vị trí, CPU, User-Agent và Client Hints đặt qua CDP trước khi trang chạy, tự khớp theo IP của proxy.', scene: SceneFingerprint },
+  { icon: FingerprintIcon, title: 'Định danh riêng', text: 'Múi giờ, ngôn ngữ, vị trí, CPU, User-Agent và Client Hints đặt qua CDP trước khi trang chạy, tự khớp theo IP của proxy.', scene: SceneFingerprint },
   { icon: GlobeIcon, title: 'Proxy & proxy xoay', text: 'HTTP/SOCKS5/IPv6 có mật khẩu không hiện hộp đăng nhập. 19 nhà cung cấp proxy xoay ở Việt Nam, đổi IP ngay khi đang mở.', scene: SceneProxy },
   { icon: PlugIcon, title: 'REST API cho script', text: 'Mở, đóng, tạo, sửa profile qua REST; nhận địa chỉ CDP để nối Playwright, Puppeteer hay Selenium.', scene: SceneApi },
   { icon: BotIcon, title: 'Trợ lý AI qua MCP', text: 'Máy chủ MCP 73 công cụ: nhờ trợ lý AI mở profile, chạy kịch bản, kiểm proxy bằng một câu.', scene: SceneMcp },

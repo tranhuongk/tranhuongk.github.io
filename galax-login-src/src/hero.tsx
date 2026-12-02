@@ -34,7 +34,7 @@ function Title({ r }: { r: Release }) {
       </BlurFade>
       <BlurFade delay={0.3}>
         <p className="mt-6 max-w-2xl text-lg text-muted-foreground text-pretty sm:text-xl">
-          Galax Login quản lý profile trình duyệt cô lập: vân tay riêng, proxy riêng, tự động hoá, REST API và trợ lý AI qua MCP.
+          Galax Login quản lý profile trình duyệt cô lập: định danh riêng, proxy riêng, tự động hoá, REST API và trợ lý AI qua MCP.
         </p>
       </BlurFade>
       <BlurFade delay={0.4} className="w-full sm:w-auto">

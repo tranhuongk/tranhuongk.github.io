@@ -10,7 +10,7 @@ const STATS = [
   { value: 19, label: 'nhà cung cấp proxy xoay ở Việt Nam' },
   { value: 73, label: 'công cụ MCP cho trợ lý AI' },
 ]
-const TEXT = 'Mỗi profile là một trình duyệt riêng, với cookie, vân tay, proxy và múi giờ của riêng nó. Chạy hàng trăm tài khoản cùng lúc mà chúng không dính vào nhau.'
+const TEXT = 'Mỗi profile là một trình duyệt riêng, với cookie, định danh, proxy và múi giờ của riêng nó. Chạy hàng trăm tài khoản cùng lúc mà chúng không dính vào nhau.'
 
 function Rings({ p }: { p?: MotionValue<number> }) {
   const still = useMotionValue(0.5)
