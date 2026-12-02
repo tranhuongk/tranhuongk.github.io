@@ -86,6 +86,7 @@
         { ip: '203.0.113.7', port: 50111, relay_port: 21117, kind: 'relay', since: t0 - 754, device_ids: ['123456789'] },
         { ip: '198.51.100.9', port: 42222, relay_port: 21117, kind: 'relay', since: t0 - 95, device_ids: ['987654321'] },
         { ip: '192.0.2.44', port: 60001, relay_port: 21119, kind: 'web', since: t0 - 12, device_ids: [] },
+        { ip: '127.0.0.1', port: 57708, relay_port: 21119, kind: 'web', since: t0 - 40, device_ids: [] },
       ],
       recent: [{ ip: '203.0.113.7', port: 50001, relay_port: 21117, kind: 'relay', start: t0 - 4000, end: t0 - 3100, device_ids: ['123456789'] }],
       devices: [
@@ -145,6 +146,9 @@
   }
   const kindBadge = (kind) => el('span', { class: 'badge ' + kind, text: kind === 'web' ? 'web' : 'relay' });
   const isBlocked = (ip) => S.blocked.some((b) => b.ip === ip);
+  // Web client đi qua Caddy nên hbbr chỉ thấy 127.0.0.1: không có IP thật để ngắt/chặn.
+  const viaProxy = (ip) => ip === '127.0.0.1' || ip === '::1';
+  const ipText = (ip) => (viaProxy(ip) ? 'Qua Caddy (web)' : ip);
 
   function renderSessions() {
     const body = $('sessionsBody');
@@ -154,20 +158,20 @@
     for (const s of rows) {
       body.append(el('tr', {},
         td(kindBadge(s.kind), 'hide-sm'),
-        td([s.ip, isBlocked(s.ip) ? el('span', { class: 'badge blocked', text: ' đã chặn' }) : null], 'mono'),
+        td([ipText(s.ip), isBlocked(s.ip) ? el('span', { class: 'badge blocked', text: ' đã chặn' }) : null], viaProxy(s.ip) ? '' : 'mono'),
         td(String(s.port), 'mono'),
         td(deviceLabel(s.device_ids)),
         el('td', { 'data-since': s.since, class: 'dur', text: fmtDuration(nowSrv() - s.since) }),
         el('td', { class: 'actions' },
-          el('button', { type: 'button', class: 'btn sm', text: 'Ngắt', onclick: () => doKick(s, false) }),
-          el('button', { type: 'button', class: 'btn sm danger', text: 'Ngắt + chặn', onclick: () => doKick(s, true) }))));
+          el('button', { type: 'button', class: 'btn sm', text: 'Ngắt', disabled: viaProxy(s.ip), title: viaProxy(s.ip) ? 'Session web đi qua Caddy, không có IP thật' : null, onclick: () => doKick(s, false) }),
+          el('button', { type: 'button', class: 'btn sm danger', text: 'Ngắt + chặn', disabled: viaProxy(s.ip), onclick: () => doKick(s, true) }))));
     }
     const rec = S.sessions.recent.slice(0, 30);
     $('recentCount').textContent = `(${S.sessions.recent.length})`;
     const rb = $('recentBody');
     clear(rb);
     for (const r of rec) {
-      rb.append(el('tr', {}, td(kindBadge(r.kind), 'hide-sm'), td(r.ip, 'mono'), td(String(r.port), 'mono'), td(deviceLabel(r.device_ids)),
+      rb.append(el('tr', {}, td(kindBadge(r.kind), 'hide-sm'), td(ipText(r.ip), viaProxy(r.ip) ? '' : 'mono'), td(String(r.port), 'mono'), td(deviceLabel(r.device_ids)),
         td(fmtTime(r.start)), td(fmtDuration(r.end - r.start))));
     }
     if (!rec.length) rb.append(el('tr', {}, el('td', { colspan: 6, class: 'muted', text: 'Chưa có.' })));
