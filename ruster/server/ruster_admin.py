@@ -505,16 +505,20 @@ class Handler(BaseHTTPRequestHandler):
         return h
 
     def _send(self, code: int, obj: object) -> None:
-        body = json.dumps(obj, ensure_ascii=False).encode()
+        # 204/304 TUYỆT ĐỐI không có body và không có Content-Length: bên nhận (Caddy, http.client...) không đọc body của chúng,
+        # 2 byte "{}" thừa sẽ nằm lại trong kết nối keep-alive và làm hỏng request kế tiếp ("malformed HTTP version").
+        no_body = code in (204, 304)
+        body = b"" if no_body else json.dumps(obj, ensure_ascii=False).encode()
         self.send_response(code)
-        self.send_header("Content-Type", "application/json; charset=utf-8")
-        self.send_header("Content-Length", str(len(body)))
+        if not no_body:
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
         self.send_header("X-Content-Type-Options", "nosniff")
         for k, v in self._cors().items():
             self.send_header(k, v)
         self.end_headers()
-        if self.command != "HEAD":
+        if body:
             self.wfile.write(body)
 
     def _route(self) -> str:
