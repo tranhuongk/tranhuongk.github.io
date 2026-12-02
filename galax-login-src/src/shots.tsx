@@ -37,7 +37,7 @@ export const SHOTS: ShotInfo[] = [
     alt: 'Lưới profile với ba thẻ được chọn và thanh công cụ thao tác hàng loạt' },
   { name: 's12-palette', title: 'Tìm mọi thứ bằng một phím tắt', text: 'Ô tìm mở nhanh bất kỳ profile, nhóm, trang hay lệnh; gõ vài chữ rồi Enter.',
     alt: 'Bảng tìm nhanh nổi lên trên lưới profile, liệt kê lệnh và các trang' },
-  { name: 's09-ext', title: 'Tiện ích mở rộng', text: 'Thêm extension từ Chrome Web Store hoặc thư mục trên máy, rồi chọn áp cho mọi profile hay chỉ vài nhóm.',
+  { name: 's09-ext', title: 'Tiện ích mở rộng', text: 'Thêm tiện ích từ Chrome Web Store hoặc thư mục trên máy, rồi chọn áp cho mọi profile hay chỉ vài nhóm.',
     alt: 'Trang Tiện ích mở rộng: danh sách extension và ô chọn nhóm áp dụng' },
   { name: 's10-api', title: 'API và MCP sẵn trong app', text: 'REST API cục bộ cho script, mẫu Playwright chép được ngay, máy chủ MCP cho trợ lý AI và nhật ký các yêu cầu gần đây.',
     alt: 'Cài đặt API: trạng thái, cổng, địa chỉ, mẫu Python Playwright và các yêu cầu gần đây' },

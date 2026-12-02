@@ -166,7 +166,7 @@ function SceneScript() {
 }
 
 const FEATURES = [
-  { icon: LayersIcon, title: 'Profile cô lập', text: 'Mỗi profile một trình duyệt riêng: cookie, bộ nhớ, extension tách biệt. Tạo 1–200 profile một lần, chia nhóm, ghim, thùng rác.', scene: SceneIsolated },
+  { icon: LayersIcon, title: 'Profile cô lập', text: 'Mỗi profile một trình duyệt riêng: cookie, bộ nhớ, tiện ích mở rộng tách biệt. Tạo 1–200 profile một lần, chia nhóm, ghim, thùng rác.', scene: SceneIsolated },
   { icon: FingerprintIcon, title: 'Định danh riêng', text: 'Múi giờ, ngôn ngữ, vị trí, CPU, User-Agent và Client Hints đặt qua CDP trước khi trang chạy, tự khớp theo IP của proxy.', scene: SceneFingerprint },
   { icon: GlobeIcon, title: 'Proxy & proxy xoay', text: 'HTTP/SOCKS5/IPv6 có mật khẩu không hiện hộp đăng nhập. 19 nhà cung cấp proxy xoay ở Việt Nam, đổi IP ngay khi đang mở.', scene: SceneProxy },
   { icon: PlugIcon, title: 'REST API cho script', text: 'Mở, đóng, tạo, sửa profile qua REST; nhận địa chỉ CDP để nối Playwright, Puppeteer hay Selenium.', scene: SceneApi },
