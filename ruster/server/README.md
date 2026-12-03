@@ -38,9 +38,11 @@ Rồi mở trang `/ruster/admin/` và nhập mật khẩu (giống trang quản 
 ```bash
 sudo systemctl status ruster-admin
 sudo journalctl -u ruster-admin -f
-sudo ./install.sh --set-password   # đổi mật khẩu (mọi phiên đang đăng nhập hết hiệu lực)
+sudo ./install.sh --set-password   # đổi mật khẩu từ dòng lệnh (mọi phiên đang đăng nhập hết hiệu lực)
 sudo ./install.sh --uninstall
 ```
+
+Đổi mật khẩu ngay trên trang (tab **Mật khẩu**, `POST /password {current, new}`): cần mật khẩu hiện tại, mới ≥ 10 ký tự, phiên khác bị đăng xuất, phiên đang đổi giữ nguyên. Băm mới lưu ở `/var/lib/ruster-admin/password.hash` (unit chỉ cho ghi ở đó) và thắng file ở `/etc`; `install.sh --set-password` xoá file này để mật khẩu đặt bằng dòng lệnh có hiệu lực. Sai mật khẩu hiện tại tính chung bộ đếm khoá với đăng nhập.
 
 Cấu hình ở `/etc/ruster-admin/env`: `RUSTER_ORIGIN` (trang được phép gọi, mặc định `https://tranhuongk.github.io`), `RUSTER_RELAY_PORTS`, `RUSTER_HBBR_ADMIN`, `RUSTER_DB`.
 

@@ -103,6 +103,7 @@
       if (path === '/sessions') return { now: Date.now() / 1000, ok: true, error: '', active: m.active, recent: m.recent };
       if (path === '/devices') return { ok: true, error: '', devices: m.devices };
       if (path === '/blocked') return { blocked: m.blocked };
+      if (path === '/password') return { ok: true, sessions_dropped: 0 };
       if (path === '/block') { m.blocked.unshift({ ip: body.ip, at: Date.now() / 1000, reason: body.reason || '' }); return { saved: true, applied: true, error: '' }; }
       if (path === '/unblock') { m.blocked = m.blocked.filter((b) => b.ip !== body.ip); return { removed: true, applied: true, error: '' }; }
       if (path === '/kick') {
@@ -293,6 +294,29 @@
     await act('/unblock', { ip }, () => `Đã bỏ chặn ${ip}.`);
   }
 
+  async function changePassword() {
+    const cur = $('pwCur').value, nw = $('pwNew').value, nw2 = $('pwNew2').value;
+    const e = $('pwError'), btn = $('pwBtn');
+    const fail = (m) => { e.textContent = m; e.hidden = false; };
+    e.hidden = true;
+    if (nw.length < 10) return fail('Mật khẩu mới cần ít nhất 10 ký tự.');
+    if (nw !== nw2) return fail('Hai lần nhập mật khẩu mới không khớp.');
+    if (nw === cur) return fail('Mật khẩu mới phải khác mật khẩu hiện tại.');
+    if (!(await confirmDlg('Đổi mật khẩu?', 'Các trình duyệt/thiết bị khác đang đăng nhập sẽ bị đăng xuất. Phiên này giữ nguyên.', 'Đổi mật khẩu'))) return;
+    btn.disabled = true;
+    btn.textContent = 'Đang đổi…';
+    try {
+      const d = await api('POST', '/password', { current: cur, new: nw });
+      $('pwForm').reset();
+      toast(d.sessions_dropped ? `Đã đổi mật khẩu. Đã đăng xuất ${d.sessions_dropped} phiên khác.` : 'Đã đổi mật khẩu.');
+    } catch (err) {
+      fail(err.message);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'Đổi mật khẩu';
+    }
+  }
+
   // ---------- đăng nhập / điều hướng
   function show(loggedIn) {
     $('login').hidden = loggedIn;
@@ -340,7 +364,7 @@
   function selectTab(name) {
     S.tab = name;
     document.querySelectorAll('.tabs button').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === name)));
-    for (const t of ['sessions', 'devices', 'blocked']) $('tab-' + t).hidden = t !== name;
+    for (const t of ['sessions', 'devices', 'blocked', 'password']) $('tab-' + t).hidden = t !== name;
   }
 
   function init() {
@@ -350,6 +374,7 @@
     $('autoRefresh').addEventListener('change', startAuto);
     $('deviceSearch').addEventListener('input', renderDevices);
     $('loginForm').addEventListener('submit', (ev) => { ev.preventDefault(); login($('passInput').value); });
+    $('pwForm').addEventListener('submit', (ev) => { ev.preventDefault(); changePassword(); });
     $('blockForm').addEventListener('submit', (ev) => {
       ev.preventDefault();
       const ip = $('blockIp').value.trim();

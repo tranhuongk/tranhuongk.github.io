@@ -53,6 +53,7 @@
         <button type="button" role="tab" data-tab="sessions" aria-selected="true">Session</button>
         <button type="button" role="tab" data-tab="devices" aria-selected="false">Thiết bị</button>
         <button type="button" role="tab" data-tab="blocked" aria-selected="false">Đã chặn</button>
+        <button type="button" role="tab" data-tab="password" aria-selected="false">Mật khẩu</button>
       </nav>
 
       <section class="card" id="tab-sessions" role="tabpanel">
@@ -91,6 +92,23 @@
           <tbody id="blockedBody"></tbody>
         </table></div>
         <p class="empty" id="blockedEmpty" hidden>Chưa chặn IP nào.</p>
+      </section>
+
+      <section class="card" id="tab-password" role="tabpanel" hidden>
+        <form class="pw-form" id="pwForm">
+          <label for="pwCur">Mật khẩu hiện tại
+            <input type="password" id="pwCur" name="current-password" autocomplete="current-password" required maxlength="200">
+          </label>
+          <label for="pwNew">Mật khẩu mới (tối thiểu 10 ký tự)
+            <input type="password" id="pwNew" name="new-password" autocomplete="new-password" required minlength="10" maxlength="200">
+          </label>
+          <label for="pwNew2">Nhập lại mật khẩu mới
+            <input type="password" id="pwNew2" name="confirm-password" autocomplete="new-password" required minlength="10" maxlength="200">
+          </label>
+          <p class="error" id="pwError" role="alert" hidden></p>
+          <button type="submit" class="btn primary" id="pwBtn">Đổi mật khẩu</button>
+          <p class="muted small">Đổi xong, các thiết bị/trình duyệt khác đang đăng nhập sẽ bị đăng xuất; phiên này giữ nguyên.</p>
+        </form>
       </section>
     </section>
   </main>

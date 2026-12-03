@@ -53,6 +53,7 @@ if [ ! -s "$PW_FILE" ] || [ "${1:-}" = "--set-password" ]; then
   printf '%s\n' "$P1" | python3 "$APP_DIR/ruster_admin.py" --hash-password > "$PW_FILE.tmp"
   mv "$PW_FILE.tmp" "$PW_FILE"
   rm -f "$STATE_DIR/sessions.json"   # đổi mật khẩu thì mọi phiên cũ hết hiệu lực
+  rm -f "$STATE_DIR/password.hash"   # mật khẩu đổi từ trang admin nằm ở đây và thắng file /etc: xoá để mật khẩu vừa đặt có hiệu lực
 fi
 chown root:$NAME "$PW_FILE"; chmod 640 "$PW_FILE"
 

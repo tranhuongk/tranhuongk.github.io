@@ -391,9 +391,16 @@ def hash_password(pw: str) -> str:
     return f"pbkdf2_sha256${PBKDF2_ITER}${_b64(salt)}${_b64(h)}"
 
 
+def _pw_file() -> str:
+    """Mật khẩu đổi từ trang admin nằm ở state_dir (unit chỉ cho ghi ở đó) và thắng file cấu hình ở /etc.
+    install.sh --set-password xoá file này để mật khẩu đặt bằng dòng lệnh có hiệu lực."""
+    p = os.path.join(CFG["state_dir"], "password.hash")
+    return p if os.path.isfile(p) else CFG["password_file"]
+
+
 def verify_password(pw: str) -> bool:
     try:
-        with open(CFG["password_file"], encoding="utf-8") as f:
+        with open(_pw_file(), encoding="utf-8") as f:
             alg, it, salt, want = f.read().strip().split("$")
         if alg != "pbkdf2_sha256":
             return False
@@ -469,6 +476,25 @@ def drop_session(token: str) -> None:
             save_sessions()
 
 
+def set_password(new_pw: str, keep_token: str) -> int:
+    """Ghi băm mật khẩu mới (atomic, mode 600) và huỷ mọi phiên khác phiên đang đổi. Trả về số phiên bị huỷ."""
+    line = hash_password(new_pw)  # PBKDF2 tính ngoài khoá
+    path = os.path.join(CFG["state_dir"], "password.hash")
+    os.makedirs(CFG["state_dir"], exist_ok=True)
+    tmp = path + ".tmp"
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8") as f:
+        f.write(line + "\n")
+    with _lock:
+        os.replace(tmp, path)
+        keep = _skey(keep_token)
+        gone = [k for k in _sessions if k != keep]
+        for k in gone:
+            del _sessions[k]
+        save_sessions()
+    return len(gone)
+
+
 class Handler(BaseHTTPRequestHandler):
     server_version = "ruster-admin"
     sys_version = ""
@@ -538,11 +564,23 @@ class Handler(BaseHTTPRequestHandler):
         self._send(401, {"error": "Phiên đăng nhập đã hết."})
         return False
 
+    def _locked(self, ip: str) -> bool:
+        if _fails.get(ip, (0, 0.0))[1] > time.time():
+            self._send(429, {"error": "Thử sai quá nhiều lần, đợi vài phút rồi thử lại."})
+            return True
+        return False
+
+    def _wrong_password(self, ip: str, what: str) -> None:
+        count = _fails.get(ip, (0, 0.0))[0] + 1
+        _fails[ip] = (count, time.time() + FAIL_LOCK_SECONDS if count >= FAIL_LIMIT else 0.0)
+        log(what, "từ", ip, f"({count})")
+        time.sleep(1.0)  # chậm mỗi lần thử sai, kể cả khi kẻ tấn công đổi IP
+        self._send(403, {"error": "Sai mật khẩu."})
+
     def _login(self) -> None:
         ip = self.client_ip()
-        count, until = _fails.get(ip, (0, 0.0))
-        if until > time.time():
-            return self._send(429, {"error": "Thử sai quá nhiều lần, đợi vài phút rồi thử lại."})
+        if self._locked(ip):
+            return
         body = self._json_body()
         if body is None:
             return
@@ -553,11 +591,37 @@ class Handler(BaseHTTPRequestHandler):
             _fails.pop(ip, None)
             log("đăng nhập từ", ip)
             return self._send(200, {"token": new_session(), "expires_in": SESSION_TTL})
-        count += 1
-        _fails[ip] = (count, time.time() + FAIL_LOCK_SECONDS if count >= FAIL_LIMIT else 0.0)
-        log("sai mật khẩu từ", ip, f"({count})")
-        time.sleep(1.0)  # chậm mỗi lần thử sai, kể cả khi kẻ tấn công đổi IP
-        self._send(403, {"error": "Sai mật khẩu."})
+        self._wrong_password(ip, "sai mật khẩu")
+
+    def _change_password(self) -> None:
+        origin = (self.headers.get("Origin") or "").rstrip("/")
+        if origin not in CFG["origins"]:
+            return self._send(403, {"error": "origin không được phép"})
+        if not self._authed():
+            return
+        ip = self.client_ip()
+        if self._locked(ip):  # chung bộ đếm với đăng nhập: có phiên trộm được cũng không dò được mật khẩu hiện tại
+            return
+        body = self._json_body()
+        if body is None:
+            return
+        cur, new = body.get("current"), body.get("new")
+        if not isinstance(cur, str) or not cur or len(cur) > 200 or not isinstance(new, str):
+            return self._send(400, {"error": "Thiếu mật khẩu hiện tại hoặc mật khẩu mới."})
+        if len(new) < MIN_PASSWORD or len(new) > 200:
+            return self._send(400, {"error": f"Mật khẩu mới cần từ {MIN_PASSWORD} đến 200 ký tự."})
+        if not verify_password(cur):
+            return self._wrong_password(ip, "sai mật khẩu hiện tại khi đổi")
+        if new == cur:
+            return self._send(400, {"error": "Mật khẩu mới phải khác mật khẩu hiện tại."})
+        try:
+            dropped = set_password(new, self._bearer())
+        except OSError as e:
+            log("không ghi được mật khẩu mới:", e)
+            return self._send(500, {"error": "Server không ghi được mật khẩu mới."})
+        _fails.pop(ip, None)
+        log("đổi mật khẩu từ", ip, f"(huỷ {dropped} phiên khác)")
+        self._send(200, {"ok": True, "sessions_dropped": dropped})
 
     def _read_body(self) -> None:
         """Đọc hết body (<= MAX_BODY) trước khi trả lời. Body quá lớn/sai thì đóng kết nối thay vì để phần dư bị hiểu là request kế tiếp."""
@@ -618,6 +682,8 @@ class Handler(BaseHTTPRequestHandler):
             if tok:
                 drop_session(tok)
             return self._send(200, {"ok": True})
+        if route == "/password":
+            return self._change_password()
         if route not in ("/kick", "/block", "/unblock"):
             return self._send(404, {"error": "không có đường dẫn này"})
         origin = (self.headers.get("Origin") or "").rstrip("/")
@@ -666,11 +732,11 @@ def main() -> None:
         print(hash_password(pw))
         return
     try:
-        with open(CFG["password_file"], encoding="utf-8") as f:
+        with open(_pw_file(), encoding="utf-8") as f:
             if not f.read().startswith("pbkdf2_sha256$"):
                 raise ValueError("sai định dạng")
     except (OSError, ValueError) as e:
-        sys.exit(f"Chưa có mật khẩu hợp lệ ở {CFG['password_file']} ({e}). Chạy: sudo ./install.sh --set-password")
+        sys.exit(f"Chưa có mật khẩu hợp lệ ở {_pw_file()} ({e}). Chạy: sudo ./install.sh --set-password")
     load_blocked()
     load_sessions()
     if "--diag" in sys.argv:
